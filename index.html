@@ -154,7 +154,8 @@ tr:last-child td{border-bottom:0}
    ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: "https://pfrjuboirzzxocpqzaif.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_CHd_9WlmBfnItmcmSaKIlA_3fAcKBcw"   // chave pública (nunca a service_role/secret)
+  SUPABASE_ANON_KEY: "sb_publishable_CHd_9WlmBfnItmcmSaKIlA_3fAcKBcw",   // chave pública (nunca a service_role/secret)
+  KIWIFY_CHECKOUT: ""      // link de pagamento da assinatura na Kiwify (ex.: "https://pay.kiwify.com.br/xxxx")
 };
 const MODO_DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 
@@ -196,6 +197,11 @@ const MENSAGENS = {
   NAO_AUTENTICADO: "Sua sessão expirou. Entre de novo.",
   SEM_IGREJA: "Cadastre o nome da sua igreja para começar.",
   NAO_ENCONTRADO: "Registro não encontrado.",
+  ASSINATURA_VENCIDA: "O teste grátis ou a assinatura da igreja venceu.",
+  IGREJA_INATIVA: "O acesso da sua igreja ao Minha Célula está pausado. Avise a liderança da igreja.",
+  "For security purposes": "Aguarde um minuto antes de pedir outro e-mail.",
+  "Password should be at least": "A senha precisa ter pelo menos 6 caracteres.",
+  "New password should be different": "A nova senha precisa ser diferente da anterior.",
   "Invalid login credentials": "E-mail ou senha incorretos.",
   "Email not confirmed": "Confirme seu e-mail (veja sua caixa de entrada) e tente de novo.",
   "User already registered": "Este e-mail já tem conta. Use Entrar.",
@@ -279,6 +285,19 @@ const Auth = {
   },
   async entrar(email, senha) { this.salvar(await this.pedir("token?grant_type=password", { email, password: senha })); },
   async criarConta(email, senha) { const d = await this.pedir("signup", { email, password: senha }); if (d.access_token) { this.salvar(d); return "ok"; } return "confirmar"; },
+  async recuperar(email) {
+    const volta = encodeURIComponent(location.origin + location.pathname);
+    await this.pedir(`recover?redirect_to=${volta}`, { email });
+  },
+  async trocarSenha(senha) {
+    const r = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
+      method: "PUT",
+      headers: { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: "Bearer " + this.sessao.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: senha })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error_description || d.msg || d.message || "Não foi possível trocar a senha");
+  },
   async renovar() {
     if (!this.sessao || !this.sessao.refresh_token) return false;
     try { this.salvar(await this.pedir("token?grant_type=refresh_token", { refresh_token: this.sessao.refresh_token })); return true; }
@@ -533,6 +552,15 @@ const Demo = {
 function rota() {
   document.getElementById("modal").innerHTML = "";
   const h = location.hash || "#/";
+  if (!MODO_DEMO && !h.startsWith("#/") && /access_token=|error_description=/.test(h)) {
+    const q = new URLSearchParams(h.slice(1));
+    history.replaceState(null, "", location.pathname + location.search + "#/igreja");
+    const erro = q.get("error_description");
+    if (erro) return telaErro(/expired|invalid/i.test(erro) ? "Este link expirou ou já foi usado. Peça um novo em \"Esqueci minha senha\"." : erro, `<a class="btn btn-pri" href="#/igreja">Voltar ao login</a>`);
+    Auth.salvar({ access_token: q.get("access_token"), refresh_token: q.get("refresh_token") });
+    if (q.get("type") === "recovery") return Igreja.telaNovaSenha();
+    return Igreja.abrir();
+  }
   const mL = h.match(/^#\/l\/([A-Za-z0-9-]+)/);
   if (mL) return Lider.abrir(mL[1]);
   if (h.startsWith("#/igreja")) return Igreja.abrir();
@@ -810,12 +838,15 @@ const Igreja = {
     try {
       if (!MODO_DEMO) {
         const st = await rpc("admin_status");
+        this.st = st;
         if (!st.igreja) return this.telaIgreja();
+        if (st.igreja.plano_ate && Date.parse(st.igreja.plano_ate) < Date.now()) return this.telaAssinatura();
       }
       await this.recarregar();
       this.desenhar();
     } catch (e) {
       if (String(e.message).includes("NAO_AUTENTICADO") || String(e.message).includes("JWT")) { Auth.limpar(); return this.telaLogin(); }
+      if (String(e.message).includes("ASSINATURA_VENCIDA")) return this.telaAssinatura();
       telaErro(msgErro(e), `<button class="btn btn-pri" onclick="rota()">Tentar de novo</button>`);
     }
   },
@@ -832,10 +863,13 @@ const Igreja = {
         <label class="campo">E-mail<input id="lg-email" type="email" autocomplete="email" required></label>
         <label class="campo">Senha<input id="lg-senha" type="password" autocomplete="${criar ? "new-password" : "current-password"}" minlength="6" required></label>
         <button class="btn btn-pri btn-bloco" type="submit">${criar ? "Criar conta" : "Entrar"}</button>
+        ${criar ? "" : `<button class="btn btn-txt" type="button" id="lg-esqueci">Esqueci minha senha</button>`}
         <button class="btn btn-txt" type="button" id="lg-troca">${criar ? "Já tenho conta: entrar" : "Primeira vez? Criar conta da igreja"}</button>
       </form>
       <p class="sub" style="text-align:center;margin:0">Líder de célula não precisa de conta: use o link que a igreja enviou.</p></div>`;
     document.getElementById("lg-troca").onclick = () => { this.modoConta = criar ? "entrar" : "criar"; this.telaLogin(); };
+    const esq = document.getElementById("lg-esqueci");
+    if (esq) esq.onclick = () => this.telaRecuperar(document.getElementById("lg-email").value.trim());
     document.getElementById("f-login").onsubmit = async (ev) => {
       ev.preventDefault();
       const email = document.getElementById("lg-email").value.trim(), senha = document.getElementById("lg-senha").value;
@@ -846,6 +880,70 @@ const Igreja = {
         this.abrir();
       } catch (e) { this.telaLogin(msgErro(e)); }
     };
+  },
+
+  telaRecuperar(emailInicial = "", enviado = false) {
+    app.innerHTML = `<div class="inicio"><div class="logo">${ICONE.logo()}</div>
+      <form class="card secao" id="f-rec">
+        <h2 style="font-size:18px">Esqueci minha senha</h2>
+        ${enviado ? `<p style="margin:0;color:var(--verde-esc);font-weight:600">Se esse e-mail tiver conta, enviamos um link para criar uma senha nova. Veja também a caixa de spam.</p>`
+          : `<p style="margin:0;color:var(--texto2)">Digite o e-mail da conta da igreja. Vamos enviar um link para você criar uma senha nova.</p>`}
+        <label class="campo">E-mail<input id="rec-email" type="email" autocomplete="email" required value="${esc(emailInicial)}"></label>
+        <button class="btn btn-pri btn-bloco" type="submit">${enviado ? "Enviar de novo" : "Enviar link"}</button>
+        <button class="btn btn-txt" type="button" id="rec-voltar">Voltar ao login</button>
+      </form></div>`;
+    document.getElementById("rec-voltar").onclick = () => this.telaLogin();
+    document.getElementById("f-rec").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const email = document.getElementById("rec-email").value.trim();
+      const btn = ev.target.querySelector('[type="submit"]'); btn.disabled = true;
+      try { await Auth.recuperar(email); this.telaRecuperar(email, true); }
+      catch (e) { avisar(msgErro(e)); btn.disabled = false; }
+    };
+  },
+
+  telaNovaSenha() {
+    app.innerHTML = `<div class="inicio"><div class="logo">${ICONE.logo()}</div>
+      <form class="card secao" id="f-nova">
+        <h2 style="font-size:18px">Criar senha nova</h2>
+        <label class="campo">Nova senha<input id="ns-1" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label class="campo">Repita a nova senha<input id="ns-2" type="password" autocomplete="new-password" minlength="6" required></label>
+        <button class="btn btn-pri btn-bloco" type="submit">Salvar senha</button>
+      </form></div>`;
+    document.getElementById("ns-1").focus();
+    document.getElementById("f-nova").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const a = document.getElementById("ns-1").value, b = document.getElementById("ns-2").value;
+      if (a !== b) return avisar("As duas senhas não são iguais.");
+      const btn = ev.target.querySelector('[type="submit"]'); btn.disabled = true;
+      try { await Auth.trocarSenha(a); avisar("Senha alterada! Você já está dentro."); this.abrir(); }
+      catch (e) { avisar(msgErro(e)); btn.disabled = false; }
+    };
+  },
+
+  telaAssinatura() {
+    const st = this.st || {}, ig = st.igreja || {}, link = CONFIG.KIWIFY_CHECKOUT;
+    const jaAssinou = st.assinatura && st.assinatura.ultimo_evento;
+    app.innerHTML = `<div class="inicio"><div class="logo">${ICONE.logo()}</div>
+      <div><h1 style="font-size:26px;font-weight:800">${jaAssinou ? "Sua assinatura venceu" : "Seu teste grátis terminou"}</h1>
+      <p style="color:var(--texto2);margin:8px 0 0;line-height:1.5">Os dados da ${esc(ig.nome || "sua igreja")} continuam guardados. Assine para voltar a usar o painel e liberar os links dos líderes.</p></div>
+      ${link ? `<a class="btn btn-pri btn-bloco" href="${esc(link)}" target="_blank" rel="noopener">Assinar o Minha Célula</a>`
+        : `<div class="card" style="color:var(--texto2)">O link de pagamento ainda não foi configurado. Fale com o suporte do Minha Célula.</div>`}
+      <div class="card" style="line-height:1.5"><strong>Importante:</strong> no pagamento, use o mesmo e-mail da sua conta: <strong>${esc(st.email || "")}</strong>. O acesso libera sozinho alguns minutos depois que o pagamento for aprovado.</div>
+      <button class="btn btn-sec btn-bloco" id="ass-verificar">Já paguei: verificar de novo</button>
+      <button class="btn btn-txt" id="ass-sair" style="align-self:center">Sair da conta</button></div>`;
+    document.getElementById("ass-verificar").onclick = () => this.abrir();
+    document.getElementById("ass-sair").onclick = () => { Auth.limpar(); this.st = null; this.telaLogin(); };
+  },
+
+  faixaTeste() {
+    const st = this.st;
+    if (MODO_DEMO || !st || !st.igreja || !st.igreja.plano_ate) return "";
+    const assinante = st.assinatura && ["order_approved", "subscription_renewed"].includes(st.assinatura.ultimo_evento);
+    if (assinante) return "";
+    const dias = Math.ceil((Date.parse(st.igreja.plano_ate) - Date.now()) / 86400000);
+    const link = CONFIG.KIWIFY_CHECKOUT;
+    return `<div class="demo-faixa">Teste grátis: ${dias <= 1 ? "termina hoje" : "faltam " + dias + " dias"}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">Assinar agora</a>` : ""}</div>`;
   },
 
   telaIgreja() {
@@ -863,7 +961,7 @@ const Igreja = {
   desenhar() {
     const p = this.p;
     const titulos = { painel: "Visão geral das células", celulas: "Células e links", membros: "Membros", visitantes: "Visitantes", relatorios: "Relatórios", aniversarios: "Aniversariantes do mês" };
-    app.innerHTML = `${MODO_DEMO ? '<div class="demo-faixa">Modo demonstração · <a href="#/">voltar ao início</a></div>' : ""}
+    app.innerHTML = `${MODO_DEMO ? '<div class="demo-faixa">Modo demonstração · <a href="#/">voltar ao início</a></div>' : this.faixaTeste()}
     <div class="admin">
       <nav class="a-nav" aria-label="Menu">
         <span class="marca">MINHA CÉLULA</span>
@@ -1058,7 +1156,7 @@ const Igreja = {
   },
 
   async acao(act, id, el) {
-    const ocupado = async (fn, msg) => { if (el) el.disabled = true; try { await fn(); await this.recarregar(); this.desenhar(); if (msg) avisar(msg); } catch (e) { avisar(msgErro(e)); if (el) el.disabled = false; } };
+    const ocupado = async (fn, msg) => { if (el) el.disabled = true; try { await fn(); await this.recarregar(); this.desenhar(); if (msg) avisar(msg); } catch (e) { if (String(e.message).includes("ASSINATURA_VENCIDA")) return this.telaAssinatura(); avisar(msgErro(e)); if (el) el.disabled = false; } };
     switch (act) {
       case "atualizar": return ocupado(async () => {}, "Painel atualizado.");
       case "novaCelula": this.aba = "celulas"; this.editCel = {}; this.desenhar(); return window.scrollTo(0, 0);
@@ -1076,7 +1174,7 @@ const Igreja = {
       case "reabrir":
         if (!(await confirmar("Reabrir relatório?", "O líder poderá corrigir e enviar este relatório de novo pelo link dele.", "Reabrir"))) return;
         return ocupado(() => rpc("admin_reabrir_reuniao", { p_reuniao: id }), "Relatório reaberto para o líder.");
-      case "sair": Auth.limpar(); this.p = null; return this.telaLogin();
+      case "sair": Auth.limpar(); this.p = null; this.st = null; return this.telaLogin();
     }
   }
 };

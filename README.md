@@ -12,3 +12,9 @@ Relatório de célula em 1 minuto para o líder e painel completo para a igreja.
 3. GitHub Pages: **Settings > Pages > Deploy from a branch > main / (root) > Save**.
 
 O app fica em `https://lpsilva1123-stack.github.io/minha-celula/`.
+
+## Assinatura (Kiwify)
+
+- Cada igreja ganha 7 dias de teste grátis. Depois disso, o painel e os links dos líderes ficam bloqueados até a assinatura.
+- `supabase/functions/kiwify-webhook` recebe os avisos da Kiwify e libera o acesso pelo e-mail usado na compra.
+- Configure em `index.html` o `KIWIFY_CHECKOUT` (link de pagamento) e, no Supabase, o segredo `KIWIFY_TOKEN` (token do webhook da Kiwify).
