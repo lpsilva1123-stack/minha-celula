@@ -189,7 +189,7 @@ const guarda = {
 };
 
 const MENSAGENS = {
-  LINK_INVALIDO: "Este link venceu ou foi trocado. Peça para a igreja o link novo do mês.",
+  LINK_INVALIDO: "Este link foi trocado ou desativado. Peça o link novo para a sua igreja.",
   JA_ENVIADO: "O relatório desta data já foi enviado. Se precisar corrigir, peça para a igreja reabrir.",
   DATA_INVALIDA: "Escolha uma data dos últimos 30 dias.",
   NOME_OBRIGATORIO: "Preencha o nome.",
@@ -306,7 +306,7 @@ async function rpc(fn, args = {}, tentarDeNovo = true) {
    MODO DEMONSTRAÇÃO — imita as funções do banco, salvando no aparelho
    ===================================================================== */
 const Demo = {
-  CHAVE: "mc_demo_v1",
+  CHAVE: "mc_demo_v2",
   db: null,
   carregar() { this.db = guarda.ler(this.CHAVE, null) || this.semear(); },
   salvar() { guarda.gravar(this.CHAVE, this.db); },
@@ -320,11 +320,9 @@ const Demo = {
   },
   hoje() { return hojeStr(); },
   gerarLinks() {
-    const mes = this.hoje().slice(0, 8) + "01";
-    const fim = parseD(mes); fim.setMonth(fim.getMonth() + 1); fim.setDate(4);
     for (const c of this.db.celulas.filter((c) => c.ativa)) {
-      if (!this.db.links.some((l) => l.celula_id === c.id && l.mes === mes && !l.revogado))
-        this.db.links.push({ id: novoId(), celula_id: c.id, token: novoId().replace(/-/g, ""), mes, expira_em: fim.toISOString(), revogado: false });
+      if (!this.db.links.some((l) => l.celula_id === c.id && !l.revogado))
+        this.db.links.push({ id: novoId(), celula_id: c.id, token: novoId().replace(/-/g, ""), mes: this.hoje(), expira_em: "9999-12-31T00:00:00.000Z", revogado: false });
     }
   },
   linkAtivo(celId) {
@@ -564,7 +562,7 @@ const Inicio = {
       <a class="btn btn-pri btn-bloco" href="#/igreja">${ICONE.painel()} Abrir painel da igreja</a>
       <div class="card secao">
         <h2 style="font-size:17px">Entrar como líder</h2>
-        <p class="sub" style="margin:0">Cada célula tem o seu link do mês. Toque para ver a tela do líder.</p>
+        <p class="sub" style="margin:0">Cada célula tem o seu link fixo. Toque para ver a tela do líder.</p>
         ${p.celulas.map((c) => `<a class="item-lista" style="text-decoration:none;color:inherit" href="#/l/${esc(c.token)}">
           <span class="avatar">${esc(iniciais(c.nome.replace("Célula ", "")))}</span>
           <span class="cresce"><span class="nome" style="display:block">${esc(c.nome)}</span><span class="sub">Líder: ${esc(c.lider_nome)}</span></span>
@@ -614,7 +612,7 @@ const Lider = {
     <div class="lider">
       <header class="l-topo">
         <div class="linha" style="justify-content:space-between"><span class="marca">MINHA CÉLULA</span>
-          <span class="chip">Link válido até ${esc(fimDoLink(this.ctx.expira_em))}</span></div>
+          </div>
         <div style="display:flex;flex-direction:column;gap:4px">
           <span style="font-size:13px;color:#C7D2FE">${esc(this.ctx.igreja)}${quando ? " · " + esc(quando) : ""}</span>
           <h1>${esc(c.nome)}</h1>
@@ -965,8 +963,8 @@ const Igreja = {
     return `
     ${this.editCel ? this.formCelula() : ""}
     <div class="banner"><span class="cresce" style="display:flex;flex-direction:column;gap:2px">
-      <strong style="color:var(--azul)">Os links são renovados todo mês, automaticamente</strong>
-      <span style="font-size:13px;color:#3730A3">Cada link vale até o dia 3 do mês seguinte. Membros e histórico continuam salvos na célula: só o acesso do líder muda.</span></span></div>
+      <strong style="color:var(--azul)">Cada célula tem um link fixo para o líder</strong>
+      <span style="font-size:13px;color:#3730A3">O líder usa sempre o mesmo link, sem precisar de senha. Trocou o líder ou o link vazou? Toque em "Trocar link": o antigo para de funcionar na hora e membros e histórico continuam salvos.</span></span></div>
     ${p.celulas.length ? p.celulas.map((c) => `
       <section class="card secao">
         <div class="linha" style="flex-wrap:wrap;justify-content:space-between">
@@ -979,8 +977,8 @@ const Igreja = {
           <label class="oculto" for="lk-${esc(c.id)}">Link do líder</label>
           <input id="lk-${esc(c.id)}" readonly value="${esc(linkLider(c.token))}">
           <button class="btn btn-sec" data-act="copiar" data-v="${esc(linkLider(c.token))}">${ICONE.copiar()} Copiar</button>
-          <a class="btn btn-verde" target="_blank" rel="noopener" href="${esc(linkWhats(c.lider_telefone, `Olá, ${c.lider_nome}! Este é o link da ${c.nome} para os relatórios deste mês (vale até ${fimDoLink(c.expira_em)}): ${linkLider(c.token)}`))}">${ICONE.whats()} Enviar ao líder</a>
-        </div><span class="sub">Válido até ${esc(fimDoLink(c.expira_em))}</span>` : `<span class="sub">Gerando link...</span>`}
+          <a class="btn btn-verde" target="_blank" rel="noopener" href="${esc(linkWhats(c.lider_telefone, `Olá, ${c.lider_nome}! Este é o link da ${c.nome} para marcar a presença e enviar os relatórios. Guarde, ele é sempre o mesmo: ${linkLider(c.token)}`))}">${ICONE.whats()} Enviar ao líder</a>
+        </div><span class="sub">Link fixo: o líder usa sempre o mesmo.</span>` : `<span class="sub">Gerando link...</span>`}
         <div class="linha" style="flex-wrap:wrap;gap:8px">
           ${c.token ? `<a class="btn btn-leve" href="#/l/${esc(c.token)}">${ICONE.abrir()} Abrir como líder</a>` : ""}
           <button class="btn btn-sec" data-act="editarCel" data-id="${esc(c.id)}">${ICONE.editar()} Editar</button>

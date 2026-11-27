@@ -122,20 +122,17 @@ language sql stable security definer set search_path = public as $$
   select (now() at time zone fuso)::date from igrejas where id = p_igreja;
 $$;
 
--- Gera o link do mês atual para cada célula ativa que ainda não tem.
--- O link vale até o dia 3 do mês seguinte (folga para quem envia atrasado).
+-- Gera o link fixo de cada célula ativa que ainda não tem um.
+-- O link não vence: só deixa de funcionar com "Trocar link" ou ao desativar a célula.
 create or replace function _gerar_links(p_igreja uuid) returns void
 language plpgsql volatile security definer set search_path = public as $$
-declare v_fuso text; v_mes date; v_exp timestamptz;
 begin
-  select fuso into v_fuso from igrejas where id = p_igreja;
-  v_mes := date_trunc('month', (now() at time zone v_fuso)::date)::date;
-  v_exp := ((v_mes + interval '1 month' + interval '3 days')::timestamp) at time zone v_fuso;
   insert into celula_links (celula_id, token, mes, expira_em)
-  select c.id, replace(gen_random_uuid()::text, '-', ''), v_mes, v_exp
+  select c.id, replace(gen_random_uuid()::text, '-', ''), current_date, 'infinity'::timestamptz
     from celulas c
    where c.igreja_id = p_igreja and c.ativa
-     and not exists (select 1 from celula_links l
-                      where l.celula_id = c.id and l.mes = v_mes and not l.revogado);
+     and not exists (select 1 from celula_links l where l.celula_id = c.id and not l.revogado);
 end $$;
+
+update celula_links set expira_em = 'infinity' where not revogado;
 
