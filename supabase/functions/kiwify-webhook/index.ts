@@ -1,6 +1,7 @@
 // Minha Célula — recebe os avisos da Kiwify e libera ou bloqueia a igreja pelo e-mail de quem pagou.
 // A Kiwify envia POST com ?signature=<HMAC-SHA1 do corpo, usando o token do webhook>.
-// O token fica no segredo KIWIFY_TOKEN (Edge Functions > Secrets), nunca no código.
+// O token fica no segredo KIWIFY_TOKEN (Edge Functions > Secrets) ou no Vault do banco
+// (segredo "kiwify_token", lido pela função kiwify_token), nunca no código.
 
 const enc = new TextEncoder();
 
@@ -30,11 +31,24 @@ function chaveServidor(): Record<string, string> {
   return { apikey: srk, Authorization: `Bearer ${srk}` };
 }
 
+async function lerToken(): Promise<string | null> {
+  const env = Deno.env.get("KIWIFY_TOKEN");
+  if (env) return env;
+  const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/kiwify_token`, {
+    method: "POST",
+    headers: { ...chaveServidor(), "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!r.ok) return null;
+  const t = await r.json();
+  return typeof t === "string" && t ? t : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return resposta({ ok: true, servico: "minha-celula-kiwify" });
 
-  const token = Deno.env.get("KIWIFY_TOKEN");
-  if (!token) return resposta({ erro: "KIWIFY_TOKEN não configurado" }, 500);
+  const token = await lerToken();
+  if (!token) return resposta({ erro: "token da Kiwify não configurado" }, 500);
 
   const bruto = new Uint8Array(await req.arrayBuffer());
   const recebida = (new URL(req.url).searchParams.get("signature") || "").toLowerCase();

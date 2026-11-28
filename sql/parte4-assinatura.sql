@@ -120,3 +120,12 @@ revoke all on function admin_status(), admin_criar_igreja(text) from public, ano
 grant execute on function admin_status(), admin_criar_igreja(text) to authenticated;
 revoke all on function kiwify_aplicar(text,text,text,text,timestamptz,jsonb) from public, anon, authenticated;
 grant execute on function kiwify_aplicar(text,text,text,text,timestamptz,jsonb) to service_role;
+
+-- Token do webhook da Kiwify guardado no Vault (segredo "kiwify_token"), lido só pelo servidor.
+-- Para gravar o token: select vault.create_secret('SEU_TOKEN', 'kiwify_token');
+create or replace function kiwify_token() returns text
+language sql stable security definer set search_path = public, vault as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'kiwify_token' limit 1;
+$$;
+revoke all on function kiwify_token() from public, anon, authenticated;
+grant execute on function kiwify_token() to service_role;
