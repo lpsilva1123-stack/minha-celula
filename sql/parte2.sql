@@ -106,7 +106,7 @@ begin
       'visitantes_retorno', (select count(*) from vis join visitantes vv on vv.id = vis.visitante_id
                               where vis.data between v_ini and v_ini + 6 and vv.visitas >= 2),
       'oferta_semana', (select coalesce(sum(oferta),0) from reu where data between v_ini and v_ini + 6),
-      'oferta_mes', (select coalesce(sum(oferta),0) from reu where data >= v_mes and data <= v_hoje),
+      'oferta_mes', (select coalesce(sum(oferta),0) from reu where data >= v_mes and data < (v_mes + interval '1 month')::date),
       'enviados', (select count(distinct celula_id) from reu where data between v_ini and v_ini + 6),
       'celulas', (select count(*) from cel)),
     'semanas', (select json_agg(json_build_object('inicio', s.ini,

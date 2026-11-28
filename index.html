@@ -129,14 +129,34 @@ tr:last-child td{border-bottom:0}
 .modal-fundo{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:50}
 .modal{background:#fff;border-radius:20px;padding:22px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow:auto}
 @media (min-width:600px){.modal-fundo{align-items:center}}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--texto);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:60;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--texto);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:60;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
 
+.m-topo,.m-abas,.so-mobile{display:none}
+.a-nav .igreja-nome{font-size:13px;font-weight:600;color:#C7D2FE;padding:0 10px 18px;margin-top:-12px;line-height:1.3}
 @media (max-width:760px){
-  .a-nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding:12px;gap:6px;align-items:center}
-  .a-nav .marca{padding:0 8px 0 4px;white-space:nowrap}
-  .a-nav button{white-space:nowrap;flex-shrink:0}
-  .a-nav .rodape{margin:0;padding:0;flex-direction:row}
-  .a-main{padding:18px 14px}
+  .a-nav,.a-topo .acoes{display:none}
+  .admin{display:block;min-height:0}
+  .m-topo{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;padding:12px 14px}
+  .m-topo .m-logo{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .m-topo .m-logo svg{width:24px;height:24px}
+  .m-topo .m-app{font-size:11px;font-weight:800;letter-spacing:.08em;color:#C7D2FE}
+  .m-topo .m-igreja{font-size:17px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .m-topo .icone-btn{background:rgba(255,255,255,.14);border:0;color:#fff}
+  .m-abas{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--borda);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(15,23,42,.06)}
+  .m-abas button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:transparent;border-radius:12px;color:var(--texto3);font-size:11px;font-weight:600;padding:0}
+  .m-abas button[aria-current="page"]{color:var(--azul);background:var(--azul-fundo);font-weight:800}
+  .so-mobile{display:flex}
+  .a-main{padding:16px 14px calc(96px + env(safe-area-inset-bottom));gap:16px}
+  .a-topo h1{font-size:22px}
+  .g-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kpi{padding:14px}
+  .kpi .val{font-size:24px}
+  .kpi .rot{font-size:12px}
+  .grafico{height:150px;gap:6px}
+  .grafico .col{height:150px}
+  .g-2{grid-template-columns:minmax(0,1fr)}
+  .demo-faixa{font-size:12px;padding:8px 12px}
+  .mais-lista button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--fundo);padding:0 14px;font-weight:600;font-size:15px;color:var(--texto);text-align:left}
 }
 </style>
 </head>
@@ -411,7 +431,7 @@ const Demo = {
         visitantes_semana: vis.filter((v) => entre(v.data, ini, fimSem)).length,
         visitantes_retorno: vis.filter((v) => entre(v.data, ini, fimSem) && (visPorId[v.visitante_id] || {}).visitas >= 2).length,
         oferta_semana: reu.filter((r) => entre(r.data, ini, fimSem)).reduce((s, r) => s + Number(r.oferta), 0),
-        oferta_mes: reu.filter((r) => entre(r.data, mes, hoje)).reduce((s, r) => s + Number(r.oferta), 0),
+        oferta_mes: reu.filter((r) => r.data.slice(0, 7) === mes.slice(0, 7)).reduce((s, r) => s + Number(r.oferta), 0),
         enviados: new Set(reu.filter((r) => entre(r.data, ini, fimSem)).map((r) => r.celula_id)).size,
         celulas: cel.length
       },
@@ -975,22 +995,33 @@ const Igreja = {
     <div class="admin">
       <nav class="a-nav" aria-label="Menu">
         <span class="marca">MINHA CÉLULA</span>
+        <span class="igreja-nome">${esc(p.igreja.nome)}</span>
         ${ABAS.map(([k, t, i]) => `<button data-aba="${k}" ${this.aba === k ? 'aria-current="page"' : ""}>${ICONE[i]()}${t}</button>`).join("")}
         <div class="rodape">${MODO_DEMO ? "" : `<button data-act="sair">${ICONE.sair()}Sair</button>`}</div>
       </nav>
+      <header class="m-topo">
+        <span class="m-logo">${ICONE.logo()}</span>
+        <span class="cresce" style="display:flex;flex-direction:column;min-width:0"><span class="m-app">MINHA CÉLULA</span><span class="m-igreja">${esc(p.igreja.nome)}</span></span>
+        <button class="icone-btn" data-act="atualizar" aria-label="Atualizar">${ICONE.renovar()}</button>
+      </header>
       <main class="a-main">
         <div class="a-topo">
           <div style="display:flex;flex-direction:column;gap:4px">
-            <span class="sub" style="font-size:13px">${esc(p.igreja.nome)} · semana de ${esc(fmtD(p.semana_inicio))} a ${esc(fmtD(addDias(p.semana_inicio, 6)))}</span>
+            <span class="sub" style="font-size:13px">Semana de ${esc(fmtD(p.semana_inicio))} a ${esc(fmtD(addDias(p.semana_inicio, 6)))}</span>
             <h1>${titulos[this.aba]}</h1>
           </div>
-          <div class="linha" style="flex-wrap:wrap">
+          <div class="linha acoes" style="flex-wrap:wrap">
             <button class="btn btn-sec" data-act="atualizar">${ICONE.renovar()} Atualizar</button>
             <button class="btn btn-pri" data-act="novaCelula">${ICONE.mais()} Nova célula</button>
           </div>
         </div>
         ${this["html_" + this.aba]()}
       </main>
+      <nav class="m-abas" aria-label="Menu">
+        ${[["painel", "Painel", "painel"], ["celulas", "Células", "celulas"], ["membros", "Membros", "pessoas"], ["visitantes", "Visitantes", "visit"]].map(([k, t, i]) =>
+          `<button data-aba="${k}" ${this.aba === k ? 'aria-current="page"' : ""}>${ICONE[i]()}${t}</button>`).join("")}
+        <button data-act="mais" ${["relatorios", "aniversarios"].includes(this.aba) ? 'aria-current="page"' : ""}>${ic('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}Mais</button>
+      </nav>
     </div>`;
     this.ligar();
   },
@@ -1069,7 +1100,7 @@ const Igreja = {
   html_celulas() {
     const p = this.p;
     return `
-    ${this.editCel ? this.formCelula() : ""}
+    ${this.editCel ? this.formCelula() : `<button class="btn btn-pri btn-bloco so-mobile" data-act="novaCelula">${ICONE.mais()} Nova célula</button>`}
     <div class="banner"><span class="cresce" style="display:flex;flex-direction:column;gap:2px">
       <strong style="color:var(--azul)">Cada célula tem um link fixo para o líder</strong>
       <span style="font-size:13px;color:#3730A3">O líder usa sempre o mesmo link, sem precisar de senha. Trocou o líder ou o link vazou? Toque em "Trocar link": o antigo para de funcionar na hora e membros e histórico continuam salvos.</span></span></div>
@@ -1169,6 +1200,23 @@ const Igreja = {
     const ocupado = async (fn, msg) => { if (el) el.disabled = true; try { await fn(); await this.recarregar(); this.desenhar(); if (msg) avisar(msg); } catch (e) { if (String(e.message).includes("ASSINATURA_VENCIDA")) return this.telaAssinatura(); avisar(msgErro(e)); if (el) el.disabled = false; } };
     switch (act) {
       case "verPlanos": return this.telaAssinatura(true);
+      case "mais": {
+        const m = document.getElementById("modal");
+        const itens = [["relatorios", "Relatórios", ICONE.relat()], ["aniversarios", "Aniversariantes do mês", ICONE.bolo()]];
+        if (!MODO_DEMO && (CONFIG.KIWIFY_MENSAL || CONFIG.KIWIFY_ANUAL)) itens.push(["planos", "Planos e assinatura", ICONE.cadeado()]);
+        if (!MODO_DEMO) itens.push(["sair", "Sair da conta", ICONE.sair()]);
+        m.innerHTML = `<div class="modal-fundo" data-fechar="1"><div class="modal" role="dialog" aria-modal="true" aria-label="Mais opções">
+          <div class="mais-lista" style="display:flex;flex-direction:column;gap:8px">${itens.map(([k, t, i]) => `<button data-mais="${k}">${i}${t}</button>`).join("")}</div>
+          <button class="btn btn-sec" data-fechar="1">Fechar</button></div></div>`;
+        m.querySelectorAll("[data-fechar]").forEach((x) => x.addEventListener("click", (ev) => { if (ev.target === x) m.innerHTML = ""; }));
+        m.querySelectorAll("[data-mais]").forEach((x) => x.addEventListener("click", () => {
+          m.innerHTML = ""; const k = x.dataset.mais;
+          if (k === "planos") return this.telaAssinatura(true);
+          if (k === "sair") return this.acao("sair");
+          this.aba = k; this.desenhar(); window.scrollTo(0, 0);
+        }));
+        return;
+      }
       case "atualizar": return ocupado(async () => {}, "Painel atualizado.");
       case "novaCelula": this.aba = "celulas"; this.editCel = {}; this.desenhar(); return window.scrollTo(0, 0);
       case "editarCel": this.editCel = Object.assign({}, this.p.celulas.find((c) => c.id === id)); this.desenhar(); return window.scrollTo(0, 0);
