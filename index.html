@@ -7,6 +7,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#1E3A8A">
+<link rel="icon" type="image/png" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Minha Célula">
+<meta name="application-name" content="Minha Célula">
 <title>Minha Célula</title>
 <style>
 :root{
@@ -138,7 +142,7 @@ tr:last-child td{border-bottom:0}
   .admin{display:block;min-height:0}
   .m-topo{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;padding:12px 14px}
   .m-topo .m-logo{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-  .m-topo .m-logo svg{width:24px;height:24px}
+  .m-topo .m-logo img{width:28px!important}
   .m-topo .m-app{font-size:11px;font-weight:800;letter-spacing:.08em;color:#C7D2FE}
   .m-topo .m-igreja{font-size:17px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .m-topo .icone-btn{background:rgba(255,255,255,.14);border:0;color:#fff}
@@ -255,7 +259,7 @@ const ICONE = {
   sair: () => ic('<path d="M15 4h4v16h-4M10 17l5-5-5-5M15 12H3"/>'),
   cadeado: () => ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   abrir: () => ic('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),
-  logo: () => `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3"/><circle cx="5" cy="14.5" r="2.5"/><circle cx="19" cy="14.5" r="2.5"/><path d="M8 21a4 4 0 0 1 8 0"/></svg>`
+  logo: () => `<img src="img/simbolo-branco.png" alt="" style="width:74%;height:auto;display:block">`
 };
 
 /* ---------------- avisos e confirmações ---------------- */
@@ -605,8 +609,8 @@ const Inicio = {
     const p = await rpc("admin_painel");
     app.innerHTML = `<div class="demo-faixa">Modo demonstração: dados de exemplo salvos só neste aparelho.</div>
     <div class="inicio">
-      <div class="logo">${ICONE.logo()}</div>
-      <div><h1 style="font-size:30px;font-weight:800">Minha Célula</h1>
+      <img src="img/logo-cor.png" alt="Minha Célula" style="width:240px;height:auto">
+      <div>
       <p style="color:var(--texto2);margin:8px 0 0;line-height:1.5">Relatório de célula em 1 minuto para o líder e painel completo para a igreja.</p></div>
       <a class="btn btn-pri btn-bloco" href="#/igreja">${ICONE.painel()} Abrir painel da igreja</a>
       <div class="card secao">
@@ -876,8 +880,8 @@ const Igreja = {
   telaLogin(erro = "") {
     const criar = this.modoConta === "criar";
     app.innerHTML = `<div class="inicio">
-      <div class="logo">${ICONE.logo()}</div>
-      <div><h1 style="font-size:28px;font-weight:800">Minha Célula</h1><p style="color:var(--texto2);margin:6px 0 0">Painel da igreja</p></div>
+      <img src="img/logo-cor.png" alt="Minha Célula" style="width:230px;height:auto">
+      <p style="color:var(--texto2);margin:-6px 0 0">Painel da igreja</p>
       <form class="card secao" id="f-login">
         <h2 style="font-size:18px">${criar ? "Criar conta da igreja" : "Entrar"}</h2>
         ${erro ? `<p style="margin:0;color:var(--verm-esc);font-weight:600">${esc(erro)}</p>` : ""}
@@ -994,7 +998,7 @@ const Igreja = {
     app.innerHTML = `${MODO_DEMO ? '<div class="demo-faixa">Modo demonstração · <a href="#/">voltar ao início</a></div>' : this.faixaTeste()}
     <div class="admin">
       <nav class="a-nav" aria-label="Menu">
-        <span class="marca">MINHA CÉLULA</span>
+        <img src="img/logo-branca.png" alt="Minha Célula" style="width:170px;height:auto;margin:0 6px 16px">
         <span class="igreja-nome">${esc(p.igreja.nome)}</span>
         ${ABAS.map(([k, t, i]) => `<button data-aba="${k}" ${this.aba === k ? 'aria-current="page"' : ""}>${ICONE[i]()}${t}</button>`).join("")}
         <div class="rodape">${MODO_DEMO ? "" : `<button data-act="sair">${ICONE.sair()}Sair</button>`}</div>
