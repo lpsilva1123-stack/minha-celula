@@ -461,6 +461,31 @@ const Demo = {
     };
   },
 
+  admin_relatorios(a) {
+    const db = this.db;
+    return db.reunioes.filter((r) => {
+      const c = db.celulas.find((x) => x.id === r.celula_id);
+      return c && (!a.p_inicio || r.data >= a.p_inicio) && (!a.p_fim || r.data <= a.p_fim) && (!a.p_celula || c.id === a.p_celula);
+    }).sort((x, y) => y.data.localeCompare(x.data)).slice(0, 300).map((r) => {
+      const c = db.celulas.find((x) => x.id === r.celula_id);
+      return Object.assign({ id: r.id, data: r.data, oferta: r.oferta, observacoes: r.observacoes, travada: r.travada, celula_id: c.id, celula: c.nome, lider_nome: c.lider_nome }, this.resumoReuniao(r));
+    });
+  },
+  admin_relatorio_detalhe(a) {
+    const db = this.db, r = db.reunioes.find((x) => x.id === a.p_reuniao);
+    if (!r) throw new Error("NAO_ENCONTRADO");
+    const c = db.celulas.find((x) => x.id === r.celula_id);
+    const membros = db.presencas.filter((p) => p.reuniao_id === r.id).map((p) => { const m = db.membros.find((x) => x.id === p.membro_id) || {}; return { nome: m.nome, funcao: m.funcao, telefone: m.telefone, presente: p.presente }; })
+      .sort((x, y) => (y.presente - x.presente) || String(x.nome).localeCompare(String(y.nome)));
+    const visitantes = db.visitas.filter((v) => v.reuniao_id === r.id).map((v) => {
+      const vv = db.visitantes.find((x) => x.id === v.visitante_id) || {};
+      const n = db.visitas.filter((x) => x.visitante_id === v.visitante_id && (db.reunioes.find((rr) => rr.id === x.reuniao_id) || {}).data <= r.data).length;
+      return { nome: vv.nome, telefone: vv.telefone, visita_n: n };
+    });
+    return { id: r.id, data: r.data, oferta: r.oferta, observacoes: r.observacoes, travada: r.travada,
+      celula: { nome: c.nome, lider_nome: c.lider_nome, lider_telefone: c.lider_telefone, dia_semana: c.dia_semana, horario: c.horario, endereco: c.endereco }, membros, visitantes };
+  },
+
   /* ---- líder ---- */
   lider_contexto(a) {
     const { c, l } = this.celulaDoToken(a.p_token);
@@ -856,6 +881,7 @@ const ABAS = [
 ];
 const Igreja = {
   p: null, aba: "painel", editCel: null, busca: "", modoConta: "entrar",
+  rel: null, relCarregando: false, filtro: null, detalhe: null,
 
   async abrir() {
     if (!MODO_DEMO && !Auth.sessao) return this.telaLogin();
@@ -994,7 +1020,7 @@ const Igreja = {
 
   desenhar() {
     const p = this.p;
-    const titulos = { painel: "Visão geral das células", celulas: "Células e links", membros: "Membros", visitantes: "Visitantes", relatorios: "Relatórios", aniversarios: "Aniversariantes do mês" };
+    const titulos = { painel: "Visão geral das células", celulas: "Células e links", membros: "Membros", visitantes: "Visitantes", relatorios: this.detalhe ? "Detalhes do relatório" : "Relatórios", aniversarios: "Aniversariantes do mês" };
     app.innerHTML = `${MODO_DEMO ? '<div class="demo-faixa">Modo demonstração · <a href="#/">voltar ao início</a></div>' : this.faixaTeste()}
     <div class="admin">
       <nav class="a-nav" aria-label="Menu">
@@ -1156,14 +1182,100 @@ const Igreja = {
       </tbody></table></div>`;
   },
 
+  async carregarRelatorios() {
+    if (this.relCarregando) return;
+    this.relCarregando = true;
+    try {
+      const f = this.filtro;
+      this.rel = await rpc("admin_relatorios", { p_inicio: f.inicio || null, p_fim: f.fim || null, p_celula: f.celula || null });
+    } catch (e) {
+      if (String(e.message).includes("ASSINATURA_VENCIDA")) { this.relCarregando = false; return this.telaAssinatura(); }
+      avisar(msgErro(e)); this.rel = [];
+    }
+    this.relCarregando = false;
+    if (this.aba === "relatorios" && !this.detalhe) this.desenhar();
+  },
+
   html_relatorios() {
-    const r = this.p.reunioes;
-    if (!r.length) return `<div class="card vazio">Os relatórios enviados pelos líderes aparecem aqui.</div>`;
-    return `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Célula</th><th>Presentes</th><th>Visitantes</th><th>Oferta</th><th>Observações</th><th>Situação</th></tr></thead><tbody>
-      ${r.map((x) => `<tr><td style="white-space:nowrap">${esc(fmtDLongo(x.data))}</td><td>${esc(x.celula)}</td><td>${x.presentes} / ${x.total}</td><td>${x.visitantes}</td><td style="white-space:nowrap">${esc(brl(x.oferta))}</td>
-      <td style="min-width:180px">${esc(x.observacoes || "—")}</td>
-      <td>${x.travada ? `<button class="btn btn-sec" style="min-height:36px" data-act="reabrir" data-id="${esc(x.id)}">${ICONE.cadeado()} Reabrir</button>` : `<span class="chip chip-amb">Reaberto para o líder</span>`}</td></tr>`).join("")}
-      </tbody></table></div>`;
+    if (this.detalhe) return this.htmlDetalhe();
+    const hoje = this.p.hoje;
+    if (!this.filtro) this.filtro = { inicio: addDias(hoje, -30), fim: hoje, celula: "" };
+    const f = this.filtro;
+    if (!this.rel) { setTimeout(() => this.carregarRelatorios(), 0); }
+    const atalhos = [["semana", "Esta semana"], ["mes", "Este mês"], ["mespassado", "Mês passado"], ["30", "30 dias"], ["tudo", "Tudo"]];
+    const filtros = `<section class="card secao">
+      <div class="form-grade" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <label class="campo">De<input type="date" id="f-ini" value="${esc(f.inicio || "")}"></label>
+        <label class="campo">Até<input type="date" id="f-fim" value="${esc(f.fim || "")}"></label>
+        <label class="campo" style="grid-column:1/-1">Célula<select id="flt-cel"><option value="">Todas as células</option>
+          ${this.p.celulas.map((c) => `<option value="${esc(c.id)}"${c.id === f.celula ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      </div>
+      <div class="linha" style="flex-wrap:wrap;gap:8px">
+        ${atalhos.map(([k, t]) => `<button class="btn btn-sec" style="min-height:38px;padding:0 12px;font-size:13px" data-act="atalho" data-id="${k}">${t}</button>`).join("")}
+        <button class="btn btn-pri" style="margin-left:auto" data-act="filtrar">Filtrar</button>
+      </div>
+    </section>`;
+    if (!this.rel) return filtros + `<div class="carregando" style="min-height:160px"><div class="spin"></div>Carregando relatórios...</div>`;
+    const r = this.rel;
+    const tot = r.reduce((a, x) => ({ p: a.p + x.presentes, t: a.t + x.total, v: a.v + x.visitantes, o: a.o + Number(x.oferta) }), { p: 0, t: 0, v: 0, o: 0 });
+    const resumo = `<div class="grade g-kpi">
+      <div class="card kpi"><span class="rot">Reuniões</span><span class="val">${r.length}</span></div>
+      <div class="card kpi"><span class="rot">Presença média</span><span class="val">${tot.t ? Math.round((100 * tot.p) / tot.t) + "%" : "—"}</span></div>
+      <div class="card kpi"><span class="rot">Visitantes</span><span class="val">${tot.v}</span></div>
+      <div class="card kpi"><span class="rot">Ofertas</span><span class="val">${esc(brl(tot.o))}</span></div>
+    </div>`;
+    const lista = r.length ? `<div class="grade g-2">${r.map((x) => `
+      <section class="card secao" style="gap:12px">
+        <div class="linha" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap">
+          <span style="display:flex;flex-direction:column;gap:2px"><strong style="font-size:16px">${esc(x.celula)}</strong><span class="sub">${esc(fmtDLongo(x.data))} · Líder: ${esc(x.lider_nome || "—")}</span></span>
+          ${x.travada ? `<span class="chip chip-ok">${ICONE.cadeado()} Enviado</span>` : `<span class="chip chip-amb">Reaberto para o líder</span>`}
+        </div>
+        <div class="linha" style="gap:18px;flex-wrap:wrap;font-size:14px">
+          <span><strong>${x.presentes}</strong>/${x.total} presentes</span><span><strong>${x.visitantes}</strong> visitante(s)</span><span><strong>${esc(brl(x.oferta))}</strong></span>
+        </div>
+        <div class="linha" style="flex-wrap:wrap;gap:8px">
+          <button class="btn btn-leve" data-act="verDetalhe" data-id="${esc(x.id)}">Ver detalhes</button>
+          ${x.travada ? `<button class="btn btn-sec" data-act="reabrir" data-id="${esc(x.id)}">${ICONE.cadeado()} Reabrir</button>` : ""}
+        </div>
+      </section>`).join("")}</div>` : `<div class="card vazio">Nenhum relatório encontrado com esses filtros.</div>`;
+    return filtros + resumo + lista;
+  },
+
+  htmlDetalhe() {
+    const d = this.detalhe, c = d.celula;
+    const pres = d.membros.filter((m) => m.presente), falt = d.membros.filter((m) => !m.presente);
+    const pessoa = (m, sim) => `<div class="linha" style="padding:10px 12px;border-radius:12px;border:1px solid ${sim ? "var(--verde-borda)" : "var(--verm-borda)"};background:${sim ? "var(--verde-fundo)" : "var(--verm-fundo)"}">
+        <span class="avatar">${esc(iniciais(m.nome))}</span>
+        <span class="cresce"><span class="nome" style="display:block">${esc(m.nome)}</span><span class="sub">${esc(m.funcao || "Membro")}${m.telefone ? " · " + esc(m.telefone) : ""}</span></span>
+        <span style="width:30px;height:30px;border-radius:999px;background:${sim ? "var(--verde)" : "var(--verm)"};color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0">${sim ? ICONE.check(16) : ICONE.x(14)}</span></div>`;
+    return `<button class="btn btn-sec" data-act="voltarRel" style="align-self:flex-start">← Voltar aos relatórios</button>
+    <section class="card secao">
+      <div class="linha" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap">
+        <span style="display:flex;flex-direction:column;gap:4px"><h2 style="font-size:22px">${esc(c.nome)}</h2>
+        <span class="sub" style="font-size:14px">${esc(fmtDLongo(d.data))}${c.horario ? " · " + esc(c.horario) : ""}</span>
+        <span class="sub" style="font-size:14px">Líder: ${esc(c.lider_nome || "—")}${c.endereco ? " · " + esc(c.endereco) : ""}</span></span>
+        <span class="chip chip-azul">${ICONE.cadeado()} Somente leitura</span>
+      </div>
+    </section>
+    <div class="grade g-kpi">
+      <div class="card kpi"><span class="rot">Presentes</span><span class="val" style="color:var(--verde-esc)">${pres.length}</span></div>
+      <div class="card kpi"><span class="rot">Faltas</span><span class="val" style="color:var(--verm-esc)">${falt.length}</span></div>
+      <div class="card kpi"><span class="rot">Visitantes</span><span class="val">${d.visitantes.length}</span></div>
+      <div class="card kpi"><span class="rot">Oferta</span><span class="val">${esc(brl(d.oferta))}</span></div>
+    </div>
+    <div class="grade g-2">
+      <section class="card secao"><h3 style="font-size:16px">Membros presentes (${pres.length})</h3>
+        ${pres.length ? pres.map((m) => pessoa(m, true)).join("") : `<p class="sub" style="margin:0">Ninguém marcado como presente.</p>`}</section>
+      <section class="card secao"><h3 style="font-size:16px">Faltaram (${falt.length})</h3>
+        ${falt.length ? falt.map((m) => pessoa(m, false)).join("") : `<p class="sub" style="margin:0">Ninguém faltou.</p>`}</section>
+    </div>
+    <section class="card secao"><h3 style="font-size:16px">Visitantes (${d.visitantes.length})</h3>
+      ${d.visitantes.length ? d.visitantes.map((v) => `<div class="linha" style="padding:8px 0;border-bottom:1px solid #F1F5F9">
+        <span class="avatar amb">${esc(iniciais(v.nome))}</span>
+        <span class="cresce"><span class="nome" style="display:block">${esc(v.nome)}</span><span class="sub">${esc(v.telefone || "sem telefone")} · ${v.visita_n}ª visita</span></span></div>`).join("")
+        : `<p class="sub" style="margin:0">Nenhum visitante nesta reunião.</p>`}</section>
+    <section class="card secao"><h3 style="font-size:16px">Pedidos de oração e observações</h3>
+      <p style="margin:0;color:var(--texto2);white-space:pre-line">${esc(d.observacoes || "Nenhuma observação.")}</p></section>`;
   },
 
   html_aniversarios() {
@@ -1180,7 +1292,7 @@ const Igreja = {
   },
 
   ligar() {
-    app.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => { this.aba = b.dataset.aba; this.desenhar(); window.scrollTo(0, 0); }));
+    app.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => { this.aba = b.dataset.aba; this.detalhe = null; this.desenhar(); window.scrollTo(0, 0); }));
     app.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", (ev) => this.acao(b.dataset.act, b.dataset.id, b, ev)));
     const bu = document.getElementById("busca");
     if (bu) bu.addEventListener("input", () => { this.busca = bu.value; document.getElementById("t-membros").innerHTML = this.linhasMembros(); });
@@ -1217,11 +1329,11 @@ const Igreja = {
           m.innerHTML = ""; const k = x.dataset.mais;
           if (k === "planos") return this.telaAssinatura(true);
           if (k === "sair") return this.acao("sair");
-          this.aba = k; this.desenhar(); window.scrollTo(0, 0);
+          this.aba = k; this.detalhe = null; this.desenhar(); window.scrollTo(0, 0);
         }));
         return;
       }
-      case "atualizar": return ocupado(async () => {}, "Painel atualizado.");
+      case "atualizar": this.rel = null; return ocupado(async () => {}, "Painel atualizado.");
       case "novaCelula": this.aba = "celulas"; this.editCel = {}; this.desenhar(); return window.scrollTo(0, 0);
       case "editarCel": this.editCel = Object.assign({}, this.p.celulas.find((c) => c.id === id)); this.desenhar(); return window.scrollTo(0, 0);
       case "cancelarCel": this.editCel = null; return this.desenhar();
@@ -1234,10 +1346,29 @@ const Igreja = {
         if (!(await confirmar("Desativar célula?", `${c.nome} sai do painel e o link deixa de funcionar. O histórico fica guardado.`, "Desativar", true))) return;
         return ocupado(() => rpc("admin_desativar_celula", { p_id: id }), "Célula desativada.");
       }
+      case "atalho": {
+        const h = this.p.hoje, f = this.filtro;
+        const mes0 = h.slice(0, 8) + "01";
+        const ant = parseD(mes0); ant.setMonth(ant.getMonth() - 1);
+        const antIni = isoLocal(ant), antFim = addDias(mes0, -1);
+        const mapa = { semana: [segundaDe(h), addDias(segundaDe(h), 6)], mes: [mes0, h], mespassado: [antIni, antFim], "30": [addDias(h, -30), h], tudo: ["", ""] };
+        [f.inicio, f.fim] = mapa[id]; f.celula = document.getElementById("flt-cel").value;
+        this.rel = null; return this.desenhar();
+      }
+      case "filtrar":
+        this.filtro = { inicio: document.getElementById("f-ini").value, fim: document.getElementById("f-fim").value, celula: document.getElementById("flt-cel").value };
+        this.rel = null; return this.desenhar();
+      case "verDetalhe":
+        if (el) el.disabled = true;
+        try { this.detalhe = await rpc("admin_relatorio_detalhe", { p_reuniao: id }); this.desenhar(); window.scrollTo(0, 0); }
+        catch (e) { if (String(e.message).includes("ASSINATURA_VENCIDA")) return this.telaAssinatura(); avisar(msgErro(e)); if (el) el.disabled = false; }
+        return;
+      case "voltarRel": this.detalhe = null; return this.desenhar();
       case "reabrir":
         if (!(await confirmar("Reabrir relatório?", "O líder poderá corrigir e enviar este relatório de novo pelo link dele.", "Reabrir"))) return;
+        this.rel = null;
         return ocupado(() => rpc("admin_reabrir_reuniao", { p_reuniao: id }), "Relatório reaberto para o líder.");
-      case "sair": Auth.limpar(); this.p = null; this.st = null; return this.telaLogin();
+      case "sair": Auth.limpar(); this.p = null; this.st = null; this.rel = null; this.filtro = null; this.detalhe = null; return this.telaLogin();
     }
   }
 };
