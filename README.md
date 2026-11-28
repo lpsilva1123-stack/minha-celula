@@ -17,4 +17,4 @@ O app fica em `https://lpsilva1123-stack.github.io/minha-celula/`.
 
 - Cada igreja ganha 7 dias de teste grátis. Depois disso, o painel e os links dos líderes ficam bloqueados até a assinatura.
 - `supabase/functions/kiwify-webhook` recebe os avisos da Kiwify e libera o acesso pelo e-mail usado na compra.
-- Configure em `index.html` o `KIWIFY_CHECKOUT` (link de pagamento) e, no Supabase, o segredo `KIWIFY_TOKEN` (token do webhook da Kiwify).
+- Planos: mensal R$ 49,90 e anual R$ 479. Configure em `index.html` os links `KIWIFY_MENSAL` e `KIWIFY_ANUAL` e, no Supabase, o segredo `KIWIFY_TOKEN` (token do webhook da Kiwify).

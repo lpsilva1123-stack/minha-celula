@@ -155,7 +155,8 @@ tr:last-child td{border-bottom:0}
 const CONFIG = {
   SUPABASE_URL: "https://pfrjuboirzzxocpqzaif.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_CHd_9WlmBfnItmcmSaKIlA_3fAcKBcw",   // chave pública (nunca a service_role/secret)
-  KIWIFY_CHECKOUT: ""      // link de pagamento da assinatura na Kiwify (ex.: "https://pay.kiwify.com.br/xxxx")
+  KIWIFY_MENSAL: "",       // link de pagamento do plano mensal na Kiwify (ex.: "https://pay.kiwify.com.br/xxxx")
+  KIWIFY_ANUAL: ""         // link de pagamento do plano anual na Kiwify
 };
 const MODO_DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 
@@ -921,19 +922,28 @@ const Igreja = {
     };
   },
 
-  telaAssinatura() {
-    const st = this.st || {}, ig = st.igreja || {}, link = CONFIG.KIWIFY_CHECKOUT;
+  telaAssinatura(voluntario = false) {
+    const st = this.st || {}, ig = st.igreja || {};
     const jaAssinou = st.assinatura && st.assinatura.ultimo_evento;
+    const plano = (link, nome, preco, detalhe, destaque) => link ? `<a class="card" href="${esc(link)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;${destaque ? "border:2px solid var(--azul)" : ""}">
+        <span class="cresce" style="display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px">${nome}</strong><span class="sub" style="font-size:13px">${detalhe}</span></span>
+        <span style="font-size:20px;font-weight:800;color:var(--azul);white-space:nowrap">${preco}</span></a>` : "";
+    const planos = plano(CONFIG.KIWIFY_MENSAL, "Plano mensal", "R$ 49,90<span style='font-size:13px;font-weight:600'>/mês</span>", "Sem fidelidade. Cancele quando quiser.", false)
+      + plano(CONFIG.KIWIFY_ANUAL, "Plano anual", "R$ 479<span style='font-size:13px;font-weight:600'>/ano</span>", "Equivale a R$ 39,92 por mês: cerca de 2 meses grátis.", true);
+    const titulo = voluntario ? "Assine o Minha Célula" : jaAssinou ? "Sua assinatura venceu" : "Seu teste grátis terminou";
+    const texto = voluntario ? "Células, líderes e membros ilimitados. Escolha o plano:" : `Os dados da ${esc(ig.nome || "sua igreja")} continuam guardados. Assine para voltar a usar o painel e liberar os links dos líderes.`;
     app.innerHTML = `<div class="inicio"><div class="logo">${ICONE.logo()}</div>
-      <div><h1 style="font-size:26px;font-weight:800">${jaAssinou ? "Sua assinatura venceu" : "Seu teste grátis terminou"}</h1>
-      <p style="color:var(--texto2);margin:8px 0 0;line-height:1.5">Os dados da ${esc(ig.nome || "sua igreja")} continuam guardados. Assine para voltar a usar o painel e liberar os links dos líderes.</p></div>
-      ${link ? `<a class="btn btn-pri btn-bloco" href="${esc(link)}" target="_blank" rel="noopener">Assinar o Minha Célula</a>`
-        : `<div class="card" style="color:var(--texto2)">O link de pagamento ainda não foi configurado. Fale com o suporte do Minha Célula.</div>`}
+      <div><h1 style="font-size:26px;font-weight:800">${titulo}</h1>
+      <p style="color:var(--texto2);margin:8px 0 0;line-height:1.5">${texto}</p></div>
+      ${planos || `<div class="card" style="color:var(--texto2)">O link de pagamento ainda não foi configurado. Fale com o suporte do Minha Célula.</div>`}
       <div class="card" style="line-height:1.5"><strong>Importante:</strong> no pagamento, use o mesmo e-mail da sua conta: <strong>${esc(st.email || "")}</strong>. O acesso libera sozinho alguns minutos depois que o pagamento for aprovado.</div>
-      <button class="btn btn-sec btn-bloco" id="ass-verificar">Já paguei: verificar de novo</button>
-      <button class="btn btn-txt" id="ass-sair" style="align-self:center">Sair da conta</button></div>`;
-    document.getElementById("ass-verificar").onclick = () => this.abrir();
-    document.getElementById("ass-sair").onclick = () => { Auth.limpar(); this.st = null; this.telaLogin(); };
+      ${voluntario ? `<button class="btn btn-sec btn-bloco" id="ass-voltar">Voltar ao painel</button>`
+        : `<button class="btn btn-sec btn-bloco" id="ass-verificar">Já paguei: verificar de novo</button>
+      <button class="btn btn-txt" id="ass-sair" style="align-self:center">Sair da conta</button>`}</div>`;
+    const v = document.getElementById("ass-verificar"); if (v) v.onclick = () => this.abrir();
+    const s2 = document.getElementById("ass-sair"); if (s2) s2.onclick = () => { Auth.limpar(); this.st = null; this.telaLogin(); };
+    const b = document.getElementById("ass-voltar"); if (b) b.onclick = () => this.desenhar();
+    window.scrollTo(0, 0);
   },
 
   faixaTeste() {
@@ -942,8 +952,8 @@ const Igreja = {
     const assinante = st.assinatura && ["order_approved", "subscription_renewed"].includes(st.assinatura.ultimo_evento);
     if (assinante) return "";
     const dias = Math.ceil((Date.parse(st.igreja.plano_ate) - Date.now()) / 86400000);
-    const link = CONFIG.KIWIFY_CHECKOUT;
-    return `<div class="demo-faixa">Teste grátis: ${dias <= 1 ? "termina hoje" : "faltam " + dias + " dias"}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">Assinar agora</a>` : ""}</div>`;
+    const temLink = CONFIG.KIWIFY_MENSAL || CONFIG.KIWIFY_ANUAL;
+    return `<div class="demo-faixa">Teste grátis: ${dias <= 1 ? "termina hoje" : "faltam " + dias + " dias"}${temLink ? ` · <button data-act="verPlanos" style="background:none;border:0;padding:0;color:inherit;font-weight:800;text-decoration:underline;cursor:pointer">Ver planos</button>` : ""}</div>`;
   },
 
   telaIgreja() {
@@ -1158,6 +1168,7 @@ const Igreja = {
   async acao(act, id, el) {
     const ocupado = async (fn, msg) => { if (el) el.disabled = true; try { await fn(); await this.recarregar(); this.desenhar(); if (msg) avisar(msg); } catch (e) { if (String(e.message).includes("ASSINATURA_VENCIDA")) return this.telaAssinatura(); avisar(msgErro(e)); if (el) el.disabled = false; } };
     switch (act) {
+      case "verPlanos": return this.telaAssinatura(true);
       case "atualizar": return ocupado(async () => {}, "Painel atualizado.");
       case "novaCelula": this.aba = "celulas"; this.editCel = {}; this.desenhar(); return window.scrollTo(0, 0);
       case "editarCel": this.editCel = Object.assign({}, this.p.celulas.find((c) => c.id === id)); this.desenhar(); return window.scrollTo(0, 0);
