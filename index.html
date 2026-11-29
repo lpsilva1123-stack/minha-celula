@@ -56,6 +56,9 @@ p{margin:0}
 .hero .lead{font-size:clamp(17px,1.6vw,19px);color:#DBE4FF;max-width:540px}
 .hero .acoes{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .hero .mini{margin-top:16px;font-size:14px;color:#C7D2FE}
+.video-hero{display:flex;flex-direction:column;align-items:center;gap:12px}
+.video-hero video{width:100%;max-width:360px;aspect-ratio:9/16;border-radius:28px;background:#0B1220;box-shadow:0 30px 60px rgba(2,6,23,.45),0 0 0 2px rgba(255,255,255,.1);display:block}
+.video-legenda{margin:0;font-size:14px;font-weight:700;color:#C7D2FE}
 .palco{position:relative;min-height:560px}
 .palco .foto{position:absolute;right:0;top:20px;width:82%;height:420px;border-radius:24px;object-fit:cover;background:linear-gradient(135deg,#2B4BA8,#14286B);box-shadow:0 30px 60px rgba(0,0,0,.3)}
 .celular{position:relative;width:270px;border-radius:38px;background:#0B1220;padding:10px;box-shadow:0 30px 60px rgba(2,6,23,.45),0 0 0 2px rgba(255,255,255,.08)}
@@ -136,6 +139,7 @@ footer a{color:#C7D2FE}
   .passos{gap:44px}
   .hero .acoes .btn{flex:1 1 100%}
   .palco{min-height:470px}
+  .video-hero video{max-width:320px}
   .palco .foto{width:78%;height:330px}
   .palco .celular{width:220px;border-radius:32px;padding:8px}
   .palco .celular img{border-radius:25px}
@@ -199,10 +203,9 @@ document.addEventListener("click", function (e) {
       </div>
       <p class="mini">Funciona no celular e no computador · Qualquer denominação</p>
     </div>
-    <div class="palco">
-      <img class="foto" src="https://images.unsplash.com/photo-1764006195843-e6f9a5781500?w=1100&q=70&auto=format&fit=crop" alt="Grupo de pessoas reunidas num sofá, numa casa" loading="eager" onerror="this.removeAttribute('alt');this.removeAttribute('src')">
-      <div class="celular"><img src="img/tela-lider.jpg" alt="Tela do líder: lista de membros com presença marcada em verde e faltas em vermelho"></div>
-      <div class="chip-flut"><span class="bola"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Relatório enviado para a igreja</div>
+    <div class="video-hero">
+      <video src="video/minha-celula-tutorial.mp4" poster="img/video-tutorial-capa.jpg" controls playsinline preload="metadata" aria-label="Vídeo: como organizar suas células em 3 passos com o Minha Célula"></video>
+      <p class="video-legenda">▶ Veja em 1 minuto como funciona</p>
     </div>
   </div>
 </section>
