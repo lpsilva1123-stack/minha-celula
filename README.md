@@ -11,7 +11,7 @@ Relatório de célula em 1 minuto para o líder e painel completo para a igreja.
 2. Em `index.html`, preencha `SUPABASE_URL` e `SUPABASE_ANON_KEY` (chave pública *anon* ou *publishable*, nunca a *service_role*).
 3. GitHub Pages: **Settings > Pages > Deploy from a branch > main / (root) > Save**.
 
-O app fica em `https://lpsilva1123-stack.github.io/minha-celula/`.
+Endereços: página de vendas em `https://minha-celula.online/` e app em `https://minha-celula.online/app/`.
 
 ## Assinatura (Kiwify)
 
