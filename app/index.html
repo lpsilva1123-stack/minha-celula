@@ -163,6 +163,26 @@ tr:last-child td{border-bottom:0}
   .mais-lista button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--fundo);padding:0 14px;font-weight:600;font-size:15px;color:var(--texto);text-align:left}
 }
 </style>
+<!-- Meta Pixel — Minha Célula (só na área da igreja) -->
+<script>
+if (!/^#\/l\//.test(location.hash)) !function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+if (window.fbq) { fbq('init', '1140648645426295'); fbq('track', 'PageView'); }
+</script>
+<script>
+function pixel(ev, dados) { try { if (window.fbq) fbq("track", ev, dados || {}); } catch (e) {} }
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("a"); if (!a) return;
+  var h = a.getAttribute("href") || "";
+  if (h.indexOf("pay.kiwify.com.br") > -1) pixel("InitiateCheckout", { currency: "BRL", value: h.indexOf("Lq0exQm") > -1 ? 479 : 49.9 });
+}, true);
+</script>
 </head>
 <body>
 <div id="app"></div>
@@ -1013,7 +1033,7 @@ const Igreja = {
       <button class="btn btn-pri btn-bloco" type="submit">Começar</button></form></div>`;
     document.getElementById("f-igreja").onsubmit = async (ev) => {
       ev.preventDefault();
-      try { await rpc("admin_criar_igreja", { p_nome: document.getElementById("ig-nome").value }); this.aba = "celulas"; this.editCel = {}; this.abrir(); }
+      try { await rpc("admin_criar_igreja", { p_nome: document.getElementById("ig-nome").value }); if (!MODO_DEMO) pixel("CompleteRegistration", { content_name: "Teste grátis 7 dias" }); this.aba = "celulas"; this.editCel = {}; this.abrir(); }
       catch (e) { avisar(msgErro(e)); }
     };
   },

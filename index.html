@@ -145,6 +145,30 @@ footer a{color:#C7D2FE}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 </style>
+<!-- Meta Pixel — Minha Célula -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1140648645426295');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=1140648645426295&ev=PageView&noscript=1"/></noscript>
+<script>
+// Pixel: clique para testar grátis = Lead; clique num plano da Kiwify = InitiateCheckout
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("a"); if (!a || !window.fbq) return;
+  var h = a.getAttribute("href") || "";
+  if (h.indexOf("pay.kiwify.com.br") > -1) fbq("track", "InitiateCheckout", { currency: "BRL", value: h.indexOf("Lq0exQm") > -1 ? 479 : 49.9 });
+  else if (h.indexOf("app/#/igreja") === 0 && /grátis|Começar/i.test(a.textContent)) fbq("track", "Lead");
+}, true);
+</script>
 </head>
 <body>
 <script>if (/^#\/(l\/|igreja)/.test(location.hash)) location.replace("app/" + location.hash);</script>
