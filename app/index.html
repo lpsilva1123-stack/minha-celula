@@ -180,7 +180,7 @@ function pixel(ev, dados) { try { if (window.fbq) fbq("track", ev, dados || {});
 document.addEventListener("click", function (e) {
   var a = e.target.closest && e.target.closest("a"); if (!a) return;
   var h = a.getAttribute("href") || "";
-  if (h.indexOf("pay.kiwify.com.br") > -1) pixel("InitiateCheckout", { currency: "BRL", value: h.indexOf("Lq0exQm") > -1 ? 179 : 19.9 });
+  if (h.indexOf("pay.kiwify.com.br") > -1) pixel("InitiateCheckout", { currency: "BRL", value: h.indexOf("z9oeKDC") > -1 ? 197 : 19.9 });
 }, true);
 </script>
 </head>
@@ -199,8 +199,8 @@ document.addEventListener("click", function (e) {
 const CONFIG = {
   SUPABASE_URL: "https://pfrjuboirzzxocpqzaif.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_CHd_9WlmBfnItmcmSaKIlA_3fAcKBcw",   // chave pública (nunca a service_role/secret)
-  KIWIFY_MENSAL: "https://pay.kiwify.com.br/g4dYggm",       // link de pagamento do plano mensal na Kiwify (ex.: "https://pay.kiwify.com.br/xxxx")
-  KIWIFY_ANUAL: "https://pay.kiwify.com.br/Lq0exQm"         // link de pagamento do plano anual na Kiwify
+  KIWIFY_MENSAL: "https://pay.kiwify.com.br/5RV2POc",       // link de pagamento do plano mensal na Kiwify (ex.: "https://pay.kiwify.com.br/xxxx")
+  KIWIFY_ANUAL: "https://pay.kiwify.com.br/z9oeKDC"         // link de pagamento do plano anual na Kiwify
 };
 const MODO_DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 
@@ -999,7 +999,7 @@ const Igreja = {
         <span class="cresce" style="display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px">${nome}</strong><span class="sub" style="font-size:13px">${detalhe}</span></span>
         <span style="font-size:20px;font-weight:800;color:var(--azul);white-space:nowrap">${preco}</span></a>` : "";
     const planos = plano(CONFIG.KIWIFY_MENSAL, "Plano mensal", "R$ 19,90<span style='font-size:13px;font-weight:600'>/mês</span>", "Sem fidelidade. Cancele quando quiser.", false)
-      + plano(CONFIG.KIWIFY_ANUAL, "Plano anual", "R$ 179<span style='font-size:13px;font-weight:600'>/ano</span>", "Equivale a R$ 14,92 por mês: 3 meses grátis.", true);
+      + plano(CONFIG.KIWIFY_ANUAL, "Plano anual", "R$ 197<span style='font-size:13px;font-weight:600'>/ano</span>", "Equivale a R$ 16,42 por mês: 2 meses grátis.", true);
     const titulo = voluntario ? "Assine o Minha Célula" : jaAssinou ? "Sua assinatura venceu" : "Seu teste grátis terminou";
     const texto = voluntario ? "Células, líderes e membros ilimitados. Escolha o plano:" : `Os dados da ${esc(ig.nome || "sua igreja")} continuam guardados. Assine para voltar a usar o painel e liberar os links dos líderes.`;
     app.innerHTML = `<div class="inicio"><div class="logo">${ICONE.logo()}</div>
